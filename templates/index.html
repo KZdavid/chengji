@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>成绩录入系统</title>
+<style>
+:root {
+  --bg: #f5f6f8;
+  --surface: #fff;
+  --border: #e1e4e8;
+  --text: #24292e;
+  --text-secondary: #586069;
+  --primary: #0366d6;
+  --primary-hover: #0256b9;
+  --success: #28a745;
+  --warning: #f0ad4e;
+  --danger: #d73a49;
+  --highlight: #fff3cd;
+  --selected: #c8e1ff;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.6; min-height: 100vh;
+}
+.container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+/* Header */
+.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; box-shadow: var(--shadow); }
+.header h1 { font-size: 1.2rem; white-space: nowrap; }
+.header .meta { font-size: 0.85rem; color: var(--text-secondary); }
+.header .meta span { margin-right: 16px; }
+.header select, .header button { padding: 6px 12px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.9rem; background: var(--surface); cursor: pointer; }
+.header button { background: var(--primary); color: #fff; border-color: var(--primary); }
+.header button:hover { background: var(--primary-hover); }
+
+/* Page sections */
+.page { display: none; }
+.page.active { display: block; }
+
+/* File selection */
+.file-list { display: grid; gap: 8px; max-width: 600px; }
+.file-item {
+  padding: 14px 18px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer; transition: all 0.15s;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.file-item:hover { border-color: var(--primary); box-shadow: var(--shadow); }
+.file-item .name { font-weight: 500; }
+.file-item .size { color: var(--text-secondary); font-size: 0.85rem; }
+
+/* Structure display */
+.structure { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+.structure h3 { margin-bottom: 12px; }
+.structure-table { overflow-x: auto; margin-bottom: 16px; }
+.structure-table table { border-collapse: collapse; font-size: 0.9rem; width: 100%; }
+.structure-table th, .structure-table td { padding: 8px 12px; border: 1px solid var(--border); text-align: left; }
+.structure-table th { background: #f1f3f5; font-weight: 600; }
+.structure-table .meta-tag { background: #d1ecf1; color: #0c5460; padding: 2px 6px; border-radius: 3px; font-size: 0.78rem; }
+.structure-table .grade-tag { background: #d4edda; color: #155724; padding: 2px 6px; border-radius: 3px; font-size: 0.78rem; }
+.sample-rows { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px; }
+.sample-rows div { margin: 2px 0; }
+.btn-row { display: flex; gap: 10px; }
+.btn { padding: 10px 24px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; cursor: pointer; background: var(--surface); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* Search area */
+.search-area { margin-bottom: 16px; }
+.search-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.search-row input[type="text"] { flex: 1; min-width: 200px; padding: 10px 14px; border: 2px solid var(--border); border-radius: 6px; font-size: 1rem; outline: none; transition: border-color 0.15s; }
+.search-row input[type="text"]:focus { border-color: var(--primary); }
+.search-count { font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; }
+.filter-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
+.filter-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+.filter-row select { padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.85rem; }
+
+/* Results list */
+.results-panel { margin-bottom: 16px; }
+.results-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); max-height: 280px; overflow-y: auto; box-shadow: var(--shadow); }
+.result-row { padding: 8px 14px; display: grid; grid-template-columns: 160px 120px 1fr; gap: 12px; cursor: pointer; border-bottom: 1px solid #f0f0f0; font-size: 0.9rem; transition: background 0.1s; align-items: center; }
+.result-row:last-child { border-bottom: none; }
+.result-row:hover { background: #f6f8fa; }
+.result-row.selected { background: var(--selected); }
+.result-row .sid { font-family: monospace; }
+.result-row .class-name { color: var(--text-secondary); }
+.no-results { padding: 20px; text-align: center; color: var(--text-secondary); }
+
+/* Student detail */
+.student-detail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+.student-detail .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.student-detail .info-item { font-size: 0.95rem; }
+.student-detail .info-item strong { color: var(--text-secondary); }
+.previous-grades { margin-bottom: 12px; padding: 8px 12px; background: #f8f9fa; border-radius: 4px; font-size: 0.85rem; display: flex; gap: 12px; flex-wrap: wrap; }
+.previous-grades .grade-chip { padding: 2px 8px; background: #e8f4e8; border-radius: 3px; white-space: nowrap; }
+.previous-grades .no-grade { color: #ccc; }
+.grade-input-row { display: flex; gap: 10px; align-items: center; }
+.grade-input-row input[type="text"] { width: 120px; padding: 8px 12px; border: 2px solid var(--border); border-radius: 6px; font-size: 1.1rem; text-align: center; outline: none; }
+.grade-input-row input[type="text"]:focus { border-color: var(--success); }
+.grade-input-row .grade-label { font-weight: 600; color: var(--text-secondary); font-size: 0.9rem; }
+
+/* Toast */
+.toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 6px; color: #fff; font-size: 0.9rem; z-index: 1000; opacity: 0; transform: translateY(-10px); transition: all 0.3s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--success); }
+.toast.error { background: var(--danger); }
+.toast.warning { background: var(--warning); color: #333; }
+
+/* Modal / Overlay */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; justify-content: center; align-items: center; }
+.overlay.active { display: flex; }
+.overlay-content { background: var(--surface); border-radius: 12px; width: 95vw; max-width: 1200px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+.overlay-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.overlay-header h3 { font-size: 1.1rem; }
+.overlay-body { flex: 1; overflow: auto; padding: 0; }
+.overlay-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; padding: 0 8px; color: var(--text-secondary); }
+.overlay-close:hover { color: var(--text); }
+
+/* Full table */
+.full-table { overflow: auto; max-height: 75vh; }
+.full-table table { border-collapse: collapse; font-size: 0.85rem; }
+.full-table thead th { position: sticky; top: 0; background: #f1f3f5; z-index: 2; padding: 8px 10px; border: 1px solid var(--border); white-space: nowrap; font-weight: 600; }
+.full-table thead th:first-child { position: sticky; left: 0; z-index: 3; }
+.full-table tbody td { padding: 6px 10px; border: 1px solid var(--border); white-space: nowrap; }
+.full-table tbody td:first-child { position: sticky; left: 0; background: #fff; font-family: monospace; }
+.full-table tbody tr:nth-child(even) td:first-child { background: #f8f9fa; }
+.full-table tbody tr:hover td { background: #f0f4ff; }
+.full-table tbody tr:hover td:first-child { background: #e8eeff; }
+.grade-empty { color: #ccc; text-align: center; cursor: pointer; }
+.grade-cell { cursor: pointer; }
+.grade-cell:hover, .grade-empty:hover { background: #e8f4e8 !important; }
+
+/* Shortcut hint */
+.shortcut-hint { font-size: 0.8rem; color: var(--text-secondary); padding: 8px 0; border-top: 1px solid var(--border); margin-top: 8px; }
+
+/* Hidden */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<div class="header" id="header">
+  <h1>成绩录入系统</h1>
+  <span class="meta" id="header-meta"></span>
+  <select id="grade-column-select" class="hidden" style="margin-left:auto"></select>
+  <button id="btn-full-table" class="hidden" onclick="toggleFullTable()" title="Ctrl+Shift+T">查看完整表格</button>
+  <button id="btn-back" class="hidden" onclick="backToFiles()">← 返回选择文件</button>
+</div>
+
+<div class="container">
+
+<!-- Page: File Selection -->
+<div class="page active" id="page-files">
+  <h2 style="margin-bottom:16px">选择成绩表</h2>
+  <div class="file-list" id="file-list"></div>
+  <p id="no-files" style="color:var(--text-secondary);margin-top:16px;display:none">data/ 目录下没有找到 .xlsx 文件</p>
+  <div style="margin-top:16px;font-size:0.85rem;color:var(--text-secondary)">
+    请将成绩表 .xlsx 文件放入 <code>data/</code> 目录，然后刷新页面。
+  </div>
+</div>
+
+<!-- Page: Structure Analysis -->
+<div class="page" id="page-structure">
+  <div class="structure" id="structure-content"></div>
+</div>
+
+<!-- Page: Grade Entry -->
+<div class="page" id="page-entry">
+  <!-- Search -->
+  <div class="search-area">
+    <div class="search-row">
+      <input type="text" id="search-input" placeholder="搜索学号、姓名、班级...（空格分隔多个词）" autocomplete="off" oninput="doSearch()">
+      <span class="search-count" id="search-count"></span>
+    </div>
+    <div class="filter-row">
+      <label><input type="checkbox" id="chk-sid" checked onchange="doSearch()"> 学号</label>
+      <label><input type="checkbox" id="chk-name" checked onchange="doSearch()"> 姓名</label>
+      <label><input type="checkbox" id="chk-class" checked onchange="doSearch()"> 班级</label>
+      <label><input type="checkbox" id="chk-college" onchange="doSearch()"> 学院</label>
+      <span style="color:var(--border)">|</span>
+      班级 <input type="text" id="filter-class" list="datalist-class" placeholder="全部" oninput="doSearch()" style="width:120px" autocomplete="off">
+      <datalist id="datalist-class"></datalist>
+      学院 <input type="text" id="filter-college" list="datalist-college" placeholder="全部" oninput="doSearch()" style="width:200px" autocomplete="off">
+      <datalist id="datalist-college"></datalist>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-panel">
+    <div class="results-list" id="results-list"></div>
+  </div>
+
+  <!-- Student Detail -->
+  <div class="student-detail" id="student-detail">
+    <div style="text-align:center;color:var(--text-secondary);padding:20px">
+      在上方搜索并选择学生，或使用 ↑↓ 方向键浏览结果
+    </div>
+  </div>
+
+  <div class="shortcut-hint">
+    ↑↓ 导航 | Enter 确认学生 → 输入成绩 → Enter 提交 | Tab 切换搜索/成绩框 | Ctrl+Shift+T 表格视图 | Esc 清空
+  </div>
+</div>
+
+</div>
+
+<!-- Full Table Overlay -->
+<div class="overlay" id="table-overlay">
+  <div class="overlay-content">
+    <div class="overlay-header">
+      <h3>完整成绩表</h3>
+      <button class="overlay-close" onclick="closeTable()">&times;</button>
+    </div>
+    <div class="overlay-body">
+      <div class="full-table" id="full-table"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== State ==========
+let state = {
+  file: null,
+  structure: null,
+  searchResults: [],
+  selectedIdx: -1,
+  selectedStudent: null,
+  gradeColumn: '',
+  gradeMode: 'number',
+  searchAbort: null,
+};
+
+// ========== DOM refs ==========
+const $ = id => document.getElementById(id);
+const pageFiles = $('page-files');
+const pageStructure = $('page-structure');
+const pageEntry = $('page-entry');
+const searchInput = $('search-input');
+const resultsList = $('results-list');
+const searchCount = $('search-count');
+const studentDetail = $('student-detail');
+const gradeColSelect = $('grade-column-select');
+const btnFullTable = $('btn-full-table');
+const btnBack = $('btn-back');
+const headerMeta = $('header-meta');
+const toast = $('toast');
+
+// ========== Navigation ==========
+function showPage(name) {
+  [pageFiles, pageStructure, pageEntry].forEach(p => p.classList.remove('active'));
+  if (name === 'files') pageFiles.classList.add('active');
+  else if (name === 'structure') pageStructure.classList.add('active');
+  else if (name === 'entry') pageEntry.classList.add('active');
+}
+
+// ========== Toast ==========
+let toastTimer;
+function showToast(msg, type = 'success') {
+  toast.textContent = msg;
+  toast.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ========== File List ==========
+async function loadFileList() {
+  try {
+    const res = await fetch('/api/files');
+    const data = await res.json();
+    const list = $('file-list');
+    if (data.files.length === 0) {
+      $('no-files').style.display = 'block';
+      list.innerHTML = '';
+      return;
+    }
+    $('no-files').style.display = 'none';
+    list.innerHTML = data.files.map(f => `
+      <div class="file-item" onclick="selectFile('${f.name}')">
+        <span class="name">${f.name}</span>
+        <span class="size">${(f.size / 1024).toFixed(1)} KB</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    showToast('加载文件列表失败: ' + e.message, 'error');
+  }
+}
+
+async function selectFile(filename) {
+  try {
+    const res = await fetch('/api/load', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename }),
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.detail); }
+    const data = await res.json();
+    state.file = data;
+    state.structure = data.structure;
+    renderStructure();
+    showPage('structure');
+  } catch (e) {
+    showToast('加载失败: ' + e.message, 'error');
+  }
+}
+
+function backToFiles() {
+  state.file = null;
+  state.structure = null;
+  state.searchResults = [];
+  state.selectedIdx = -1;
+  state.selectedStudent = null;
+  searchInput.value = '';
+  resultsList.innerHTML = '';
+  studentDetail.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px">在上方搜索并选择学生</div>';
+  gradeColSelect.classList.add('hidden');
+  btnFullTable.classList.add('hidden');
+  btnBack.classList.add('hidden');
+  headerMeta.textContent = '';
+  showPage('files');
+}
+
+// ========== Structure ==========
+function renderStructure() {
+  const s = state.structure;
+  const html = `
+    <h3>表格结构分析 — ${state.file.filename}</h3>
+    <div class="structure-table">
+      <table>
+        <thead>
+          <tr>
+            <th>列号</th>
+            ${s.headers.map(h => `<th>${h.letter}<br>(${h.index})</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>列名</strong></td>
+            ${s.headers.map(h => `<td>${h.name}</td>`).join('')}
+          </tr>
+          <tr>
+            <td><strong>类型</strong></td>
+            ${s.headers.map(h => {
+              const isMeta = s.meta_columns.some(m => m.index === h.index);
+              const isGrade = s.grade_columns.some(g => g.index === h.index);
+              if (isMeta) return '<td><span class="meta-tag">学生信息</span></td>';
+              if (isGrade) return '<td><span class="grade-tag">成绩列</span></td>';
+              return '<td><span style="color:#999">未知</span></td>';
+            }).join('')}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="sample-rows">
+      <strong>抽样数据:</strong>
+      ${s.samples.map((row, i) => `<div>第${i+2}行 → ${row.join(' | ')}</div>`).join('')}
+    </div>
+    <p style="margin-bottom:12px;font-size:0.9rem">
+      共 <strong>${s.student_count}</strong> 名学生，
+      已有 <strong>${s.grade_columns.length}</strong> 个成绩列。
+      ${s.grade_columns.length > 0 ? '( ' + s.grade_columns.map(g => g.name).join('、') + ' )' : ''}
+    </p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="confirmStructure()">✓ 确认，进入录入模式</button>
+      <button class="btn" onclick="backToFiles()">重新选择文件</button>
+    </div>
+  `;
+  $('structure-content').innerHTML = html;
+}
+
+async function confirmStructure() {
+  // Build grade column select
+  await buildGradeColumnSelect();
+  // Build filters
+  await loadFilters();
+  // Show entry page
+  showPage('entry');
+  gradeColSelect.classList.remove('hidden');
+  btnFullTable.classList.remove('hidden');
+  btnBack.classList.remove('hidden');
+  headerMeta.textContent = `文件: ${state.file.filename} | ${state.structure.student_count} 人`;
+  // Set initial grade column
+  state.gradeColumn = gradeColSelect.value;
+  // Focus search
+  setTimeout(() => searchInput.focus(), 100);
+}
+
+// ========== Grade Column ==========
+async function buildGradeColumnSelect() {
+  const struct = state.structure;
+  const sel = gradeColSelect;
+  const existing = struct.grade_columns.map(g => `<option value="${g.name}">${g.name} (${g.letter}列)</option>`);
+  if (existing.length === 0) {
+    sel.innerHTML = '<option value="">-- 请新建成绩列 --</option><option disabled>──────</option><option value="__new__">+ 新建成绩列...</option>';
+    // Auto-trigger new column dialog
+    setTimeout(() => triggerNewColumn(), 200);
+  } else {
+    sel.innerHTML = [...existing, '<option disabled>──────</option>', '<option value="__new__">+ 新建成绩列...</option>'].join('');
+  }
+  sel.onchange = async function() {
+    if (this.value === '__new__') {
+      await triggerNewColumn();
+    } else if (this.value) {
+      state.gradeColumn = this.value;
+    }
+    if (state.selectedStudent) {
+      await selectStudent(state.selectedStudent.sid);
+    }
+  };
+  // Select first grade column if available
+  if (struct.grade_columns.length > 0) {
+    gradeColSelect.value = struct.grade_columns[0].name;
+    state.gradeColumn = struct.grade_columns[0].name;
+  }
+}
+
+async function triggerNewColumn() {
+  const name = prompt('请输入新成绩列名称（如: 期中考试、段考1）:');
+  if (!name || !name.trim()) { gradeColSelect.value = state.gradeColumn || ''; return; }
+  try {
+    const res = await fetch('/api/columns', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    const col = await res.json();
+    const sres = await fetch('/api/structure');
+    state.file = await sres.json();
+    state.structure = state.file.structure;
+    await buildGradeColumnSelect();
+    gradeColSelect.value = col.name;
+    state.gradeColumn = col.name;
+    showToast(col.created ? `已创建列 "${col.name}"` : `已选择列 "${col.name}"`);
+  } catch (e) {
+    showToast('创建失败: ' + e.message, 'error');
+  }
+}
+
+// ========== Filters ==========
+async function loadFilters() {
+  try {
+    const res = await fetch('/api/filters');
+    const data = await res.json();
+
+    function buildDatalist(id, group) {
+      const dl = document.getElementById(id);
+      if (!dl) return;
+      const counts = group.counts || {};
+      let opts = '';
+      if (group.main.length > 0) {
+        opts += group.main.map(v => `<option value="${v}">${v} (${counts[v]}人)</option>`).join('');
+      }
+      if (group.rest.length > 0) {
+        if (group.main.length > 0) opts += '<option disabled>── 重修/补修（≤10人）──</option>';
+        opts += group.rest.map(v => `<option value="${v}">${v} (${counts[v]}人)</option>`).join('');
+      }
+      dl.innerHTML = opts;
+    }
+
+    buildDatalist('datalist-class', data.classes);
+    buildDatalist('datalist-college', data.colleges);
+  } catch (e) { /* ignore */ }
+}
+
+// ========== Search ==========
+let searchDebounce;
+function doSearch() {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(_doSearch, 150);
+}
+
+async function _doSearch() {
+  // Abort previous streaming request
+  if (state.searchAbort) {
+    state.searchAbort.abort();
+    state.searchAbort = null;
+  }
+
+  const q = searchInput.value.trim();
+  const fields = [];
+  if ($('chk-sid').checked) fields.push('学号');
+  if ($('chk-name').checked) fields.push('姓名');
+  if ($('chk-class').checked) fields.push('班级');
+  if ($('chk-college').checked) fields.push('学院');
+  const cls = $('filter-class').value;
+  const college = $('filter-college').value;
+
+  // Clear state
+  state.searchResults = [];
+  state.selectedIdx = -1;
+  resultsList.innerHTML = '';
+
+  if (!q && !cls && !college) {
+    searchCount.textContent = '';
+    if (!state.selectedStudent) {
+      studentDetail.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px">在上方搜索并选择学生</div>';
+    }
+    return;
+  }
+
+  // Build URL
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (fields.length) params.set('fields', fields.join(','));
+  if (cls) params.set('class', cls);
+  if (college) params.set('college', college);
+
+  const controller = new AbortController();
+  state.searchAbort = controller;
+
+  try {
+    const res = await fetch('/api/students/search?' + params.toString(), {
+      signal: controller.signal,
+    });
+
+    if (!res.ok) return;
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let total = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      // Process complete lines
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // incomplete line
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const batch = JSON.parse(line);
+          state.searchResults.push(...batch.results);
+          total = batch.total;
+          searchCount.textContent = `找到 ${total} 人`;
+          renderResultsAppend(batch.results);
+        } catch (e) { /* skip malformed */ }
+      }
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    console.error('Search error:', e);
+  } finally {
+    if (state.searchAbort === controller) state.searchAbort = null;
+  }
+}
+
+function renderResultsAppend(newResults) {
+  const startIdx = state.searchResults.length - newResults.length;
+  const fragment = document.createDocumentFragment();
+
+  newResults.forEach((r, i) => {
+    const idx = startIdx + i;
+    const div = document.createElement('div');
+    div.className = 'result-row';
+    div.dataset.index = idx;
+    div.innerHTML = `
+      <span class="sid">${r.sid}</span>
+      <span class="class-name">${r.class_name}</span>
+      <span>${r.name} <span style="color:#999;font-size:0.8rem">${r.gender}</span></span>
+    `;
+    div.addEventListener('click', () => {
+      state.selectedIdx = idx;
+      highlightResult();
+      selectStudent(r.sid);
+    });
+    fragment.appendChild(div);
+  });
+
+  resultsList.appendChild(fragment);
+}
+
+function highlightResult() {
+  document.querySelectorAll('.result-row').forEach((el, i) => {
+    el.classList.toggle('selected', i === state.selectedIdx);
+  });
+  // Scroll into view
+  const selected = resultsList.querySelector('.result-row.selected');
+  if (selected) selected.scrollIntoView({ block: 'nearest' });
+}
+
+// ========== Student Selection ==========
+async function selectStudent(sid) {
+  try {
+    const res = await fetch('/api/students/' + encodeURIComponent(sid));
+    if (!res.ok) return;
+    const s = await res.json();
+    state.selectedStudent = s;
+    renderStudentDetail(s);
+  } catch (e) { showToast('获取学生信息失败', 'error'); }
+}
+
+function renderStudentDetail(s) {
+  // Find current grade column index in grade_columns
+  const gradeCols = s.grade_columns || [];
+  let currentColIdx = gradeCols.findIndex(g => g.name === state.gradeColumn);
+
+  // Previous grades (only columns before current)
+  let prevGradesHtml = '';
+  const prevCols = currentColIdx >= 0 ? gradeCols.slice(0, currentColIdx) : gradeCols;
+  if (prevCols.length > 0) {
+    prevGradesHtml = prevCols.map(g => {
+      const val = s.grades[g.name];
+      const display = val !== null && val !== undefined ? val : '<span class="no-grade">-</span>';
+      return `<span class="grade-chip">${g.name}=${display}</span>`;
+    }).join(' ');
+  } else {
+    prevGradesHtml = '<span style="color:#999">暂无前置成绩</span>';
+  }
+
+  const currentGrade = (currentColIdx >= 0 && s.grades[state.gradeColumn] !== null && s.grades[state.gradeColumn] !== undefined)
+    ? s.grades[state.gradeColumn] : '';
+
+  studentDetail.innerHTML = `
+    <div class="info-grid">
+      <div class="info-item"><strong>学号:</strong> ${s.sid}</div>
+      <div class="info-item"><strong>姓名:</strong> ${s.name}</div>
+      <div class="info-item"><strong>班级:</strong> ${s.class_name}</div>
+      <div class="info-item"><strong>性别:</strong> ${s.gender}</div>
+      <div class="info-item" style="grid-column:1/-1"><strong>学院:</strong> ${s.college}</div>
+    </div>
+    <div class="previous-grades">
+      ${prevGradesHtml}
+    </div>
+    <div class="grade-input-row">
+      <span class="grade-label">${state.gradeColumn || '成绩'}:</span>
+      <input type="text" id="grade-input" placeholder="${state.gradeMode === 'number' ? '分数' : '等第/备注'}" value="${currentGrade}" autocomplete="off" style="width:${state.gradeMode === 'number' ? '120' : '180'}px">
+      <select id="grade-mode" onchange="state.gradeMode = this.value">
+        <option value="number" ${state.gradeMode === 'number' ? 'selected' : ''}>数字</option>
+        <option value="text" ${state.gradeMode === 'text' ? 'selected' : ''}>文本</option>
+      </select>
+      <button class="btn btn-primary" onclick="submitGrade()">✓ 确认</button>
+      <button class="btn btn-danger" onclick="clearGrade()" style="font-size:0.85rem">✕ 清除</button>
+    </div>
+  `;
+
+  // Focus grade input (skip if coming from grade submission)
+  if (!state._skipGradeFocus) {
+    setTimeout(() => {
+      const gi = $('grade-input');
+      if (gi) gi.focus();
+      if (gi && currentGrade !== '') gi.select();
+    }, 50);
+  }
+  state._skipGradeFocus = false;
+}
+
+// ========== Grade Submission ==========
+async function submitGrade() {
+  if (!state.selectedStudent || !state.gradeColumn) return;
+
+  const input = $('grade-input');
+  if (!input) return;
+
+  const raw = input.value.trim();
+  if (!raw) { showToast('请输入成绩', 'warning'); return; }
+
+  let val;
+  if (state.gradeMode === 'number') {
+    val = parseFloat(raw);
+    if (isNaN(val)) { showToast('请输入有效数字', 'warning'); return; }
+  } else {
+    val = raw;
+  }
+
+  try {
+    const res = await fetch('/api/grades', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sid: state.selectedStudent.sid,
+        column: state.gradeColumn,
+        value: val,
+      }),
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.detail); }
+    const data = await res.json();
+
+    // Show success
+    const overwriteMsg = data.overwritten ? ` (覆盖原值: ${data.old_value})` : '';
+    showToast(`已保存: ${data.name} ${state.gradeColumn}=${val}${overwriteMsg}`);
+
+    // Focus back to search (flag must be set BEFORE re-render)
+    state._skipGradeFocus = true;
+    searchInput.focus();
+    searchInput.select();
+
+    // Refresh student detail
+    await selectStudent(data.sid);
+  } catch (e) {
+    showToast('保存失败: ' + e.message, 'error');
+  }
+}
+
+async function clearGrade() {
+  if (!state.selectedStudent || !state.gradeColumn) return;
+  if (!confirm(`确认清除 ${state.selectedStudent.name} 的 "${state.gradeColumn}" 成绩？`)) return;
+
+  try {
+    const res = await fetch('/api/grades/clear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sid: state.selectedStudent.sid,
+        column: state.gradeColumn,
+      }),
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.detail); }
+    showToast(`已清除: ${state.selectedStudent.name} ${state.gradeColumn}`);
+
+    // Refresh and focus search
+    state._skipGradeFocus = true;
+    searchInput.focus();
+    searchInput.select();
+    await selectStudent(state.selectedStudent.sid);
+  } catch (e) {
+    showToast('清除失败: ' + e.message, 'error');
+  }
+}
+
+// ========== Keyboard Handling ==========
+document.addEventListener('keydown', (e) => {
+  // Only handle when on entry page
+  if (!pageEntry.classList.contains('active')) return;
+
+  // Ctrl+Shift+T: toggle table view
+  if (e.ctrlKey && e.shiftKey && e.key === 'T') {
+    e.preventDefault();
+    toggleFullTable();
+    return;
+  }
+
+  // In table overlay: Esc to close
+  if ($('table-overlay').classList.contains('active')) {
+    if (e.key === 'Escape') closeTable();
+    return;
+  }
+
+  // Up/Down: navigate results (even when in search or grade input)
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (state.searchResults.length === 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowDown') {
+      state.selectedIdx = Math.min(state.selectedIdx + 1, state.searchResults.length - 1);
+    } else {
+      state.selectedIdx = Math.max(state.selectedIdx - 1, 0);
+    }
+    highlightResult();
+    if (state.selectedIdx >= 0 && state.searchResults[state.selectedIdx]) {
+      selectStudent(state.searchResults[state.selectedIdx].sid);
+    }
+    return;
+  }
+
+  // Enter in search: select first/highlighted result, focus grade input
+  if (e.key === 'Enter' && document.activeElement === searchInput) {
+    e.preventDefault();
+    if (state.selectedIdx < 0 && state.searchResults.length > 0) {
+      state.selectedIdx = 0;
+      highlightResult();
+    }
+    if (state.selectedIdx >= 0 && state.searchResults[state.selectedIdx]) {
+      selectStudent(state.searchResults[state.selectedIdx].sid);
+    }
+    return;
+  }
+
+  // Enter in grade input: submit
+  if (e.key === 'Enter') {
+    const gi = $('grade-input');
+    if (gi && document.activeElement === gi) {
+      e.preventDefault();
+      submitGrade();
+      return;
+    }
+  }
+
+  // Tab: search → grade input, grade input → search (不保存)
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const gi = $('grade-input');
+    if (gi && document.activeElement === gi) {
+      searchInput.focus();
+      searchInput.select();
+    } else {
+      if (gi) { gi.focus(); gi.select(); }
+    }
+    return;
+  }
+
+  // Escape: clear search
+  if (e.key === 'Escape') {
+    searchInput.value = '';
+    searchInput.focus();
+    state.searchResults = [];
+    state.selectedIdx = -1;
+    resultsList.innerHTML = '';
+    searchCount.textContent = '';
+    doSearch();
+  }
+});
+
+// ========== Full Table View ==========
+async function toggleFullTable() {
+  const overlay = $('table-overlay');
+  if (overlay.classList.contains('active')) {
+    closeTable();
+    return;
+  }
+
+  try {
+    showToast('正在加载表格...', 'warning');
+    const res = await fetch('/api/table');
+    const data = await res.json();
+    renderFullTable(data);
+    overlay.classList.add('active');
+    toast.classList.remove('show'); // dismiss loading toast
+  } catch (e) {
+    showToast('加载表格失败: ' + e.message, 'error');
+  }
+}
+
+function renderFullTable(data) {
+  const cols = data.all_columns;
+  const fieldKeys = data.field_keys || {};
+
+  // Build header
+  let html = '<table><thead><tr>';
+  cols.forEach(h => { html += `<th>${h.name}<br><small>${h.letter}</small></th>`; });
+  html += '</tr></thead><tbody>';
+
+  // Build rows
+  data.rows.forEach(r => {
+    html += '<tr>';
+    cols.forEach(h => {
+      if (h.type === 'meta') {
+        const key = fieldKeys[h.name] || h.name;
+        html += `<td>${r[key] || ''}</td>`;
+      } else {
+        const val = r.grades[h.name];
+        const display = val !== null && val !== undefined ? val : '';
+        const cls = display === '' ? 'grade-empty' : 'grade-cell';
+        html += `<td class="${cls}" data-sid="${r.sid}" data-column="${h.name}" data-value="${display}">${display || '-'}</td>`;
+      }
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  $('full-table').innerHTML = html;
+
+  // Inline edit: click grade cell to edit
+  $('full-table').querySelector('tbody').addEventListener('click', function(e) {
+    const td = e.target.closest('td.grade-cell, td.grade-empty');
+    if (!td) return;
+    startCellEdit(td);
+  });
+}
+
+// ========== Inline Cell Editing ==========
+function startCellEdit(td) {
+  if (td.querySelector('input')) return; // already editing
+
+  const sid = td.dataset.sid;
+  const column = td.dataset.column;
+  const oldValue = td.dataset.value;
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = oldValue;
+  input.style.cssText = 'width:90%;border:2px solid #28a745;border-radius:4px;padding:2px 6px;font-size:0.85rem;text-align:center;';
+
+  td.textContent = '';
+  td.appendChild(input);
+  input.focus();
+  input.select();
+
+  async function save() {
+    const raw = input.value.trim();
+    let val = raw;
+    if (raw !== '') {
+      const n = parseFloat(raw);
+      if (!isNaN(n)) val = n;
+    }
+
+    try {
+      const res = await fetch('/api/grades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sid, column, value: val }),
+      });
+      if (!res.ok) throw new Error((await res.json()).detail);
+      const data = await res.json();
+      const display = data.value !== null && data.value !== undefined ? data.value : '';
+      td.dataset.value = display;
+      td.className = display === '' ? 'grade-empty' : 'grade-cell';
+      td.textContent = display || '-';
+      showToast(`已保存: ${column}=${display}`);
+    } catch (e) {
+      showToast('保存失败: ' + e.message, 'error');
+      td.textContent = oldValue || '-';
+    }
+  }
+
+  function cancel() {
+    td.textContent = oldValue || '-';
+  }
+
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); save(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+  });
+
+  input.addEventListener('blur', function() { cancel(); });
+}
+
+function closeTable() {
+  $('table-overlay').classList.remove('active');
+  searchInput.focus();
+}
+
+// ========== Init ==========
+loadFileList();
+</script>
+</body>
+</html>
