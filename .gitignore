@@ -1,6 +1,7 @@
 data/
 .claude/
 .venv/
+.vscode
 dist/
 build/
 *.spec
