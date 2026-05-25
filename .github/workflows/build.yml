@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: |
+          uv run pyinstaller --onefile --name "成绩录入" --add-data "templates;templates" --console app.py
+          mkdir -p dist/成绩录入-windows/data
+          cp dist/成绩录入.exe dist/成绩录入-windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 成绩录入-windows
+          path: dist/成绩录入-windows/
+
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: |
+          uv run pyinstaller --onefile --name "成绩录入" --add-data "templates:templates" --console app.py
+          mkdir -p dist/成绩录入-mac/data
+          cp dist/成绩录入 dist/成绩录入-mac/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 成绩录入-mac
+          path: dist/成绩录入-mac/

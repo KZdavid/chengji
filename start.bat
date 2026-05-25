@@ -1,4 +1,2 @@
 @echo off
-cd /d "%~dp0"
-powershell -ExecutionPolicy Bypass -File "start.ps1"
-pause
+uv run python app.py

@@ -1,2 +1,6 @@
 data/
-.claude
+.claude/
+.venv/
+dist/
+build/
+*.spec

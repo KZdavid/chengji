@@ -2,6 +2,7 @@
 成绩录入系统 - FastAPI 后端
 """
 import json
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -11,8 +12,12 @@ import openpyxl
 from rapidfuzz import fuzz
 
 # === Constants ===
-BASE_DIR = Path(__file__).parent
-DATA_DIR = BASE_DIR / "data"
+if getattr(sys, 'frozen', False):
+    BASE_DIR = Path(sys._MEIPASS)      # PyInstaller 打包后的资源目录
+    DATA_DIR = Path(sys.executable).parent / "data"  # exe 同级 data/
+else:
+    BASE_DIR = Path(__file__).parent
+    DATA_DIR = BASE_DIR / "data"
 
 META_FIELDS = {
     '学号', '姓名', '班级', '学院', '性别',
