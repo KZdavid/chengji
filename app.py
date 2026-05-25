@@ -484,6 +484,29 @@ async def index():
 
 if __name__ == '__main__':
     import os as _os
+    import sys as _sys
+    import webbrowser
+    import threading
     import uvicorn
+
     _port = int(_os.environ.get('PORT', '8000'))
+
+    # Ensure data directory exists
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Friendly startup info
+    exe_dir = Path(_sys.executable).parent if getattr(_sys, 'frozen', False) else BASE_DIR
+    print(f"数据目录: {DATA_DIR}")
+    print(f"请将 Excel 成绩表放入 data/ 文件夹")
+    print(f"服务启动后浏览器将自动打开")
+    print()
+
+    # Auto-open browser after server starts
+    def _open_browser():
+        import time
+        time.sleep(1.5)
+        webbrowser.open(f"http://127.0.0.1:{_port}")
+
+    threading.Thread(target=_open_browser, daemon=True).start()
+
     uvicorn.run(app, host="127.0.0.1", port=_port)
