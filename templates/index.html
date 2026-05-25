@@ -86,12 +86,15 @@ body {
 .result-row:last-child { border-bottom: none; }
 .result-row:hover { background: #f6f8fa; }
 .result-row.selected { background: var(--selected); }
+.result-row.has-grade { background: #e8f5e9; }
+.result-row.selected.has-grade { background: #c8e1d0; }
 .result-row .sid { font-family: monospace; }
 .result-row .class-name { color: var(--text-secondary); }
 .no-results { padding: 20px; text-align: center; color: var(--text-secondary); }
 
 /* Student detail */
-.student-detail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+.student-detail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 16px; transition: background 0.2s; }
+.student-detail.has-grade { background: #f1f8f2; }
 .student-detail .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .student-detail .info-item { font-size: 0.95rem; }
 .student-detail .info-item strong { color: var(--text-secondary); }
@@ -410,6 +413,10 @@ async function buildGradeColumnSelect() {
     } else if (this.value) {
       state.gradeColumn = this.value;
     }
+    // Re-search to update has_grade markers
+    if (searchInput.value.trim() || $('filter-class').value || $('filter-college').value) {
+      doSearch();
+    }
     if (state.selectedStudent) {
       await selectStudent(state.selectedStudent.sid);
     }
@@ -510,6 +517,7 @@ async function _doSearch() {
   if (fields.length) params.set('fields', fields.join(','));
   if (cls) params.set('class', cls);
   if (college) params.set('college', college);
+  if (state.gradeColumn) params.set('grade_column', state.gradeColumn);
 
   const controller = new AbortController();
   state.searchAbort = controller;
@@ -561,7 +569,7 @@ function renderResultsAppend(newResults) {
   newResults.forEach((r, i) => {
     const idx = startIdx + i;
     const div = document.createElement('div');
-    div.className = 'result-row';
+    div.className = 'result-row' + (r.has_grade ? ' has-grade' : '');
     div.dataset.index = idx;
     div.innerHTML = `
       <span class="sid">${r.sid}</span>
@@ -620,6 +628,8 @@ function renderStudentDetail(s) {
   const currentGrade = (currentColIdx >= 0 && s.grades[state.gradeColumn] !== null && s.grades[state.gradeColumn] !== undefined)
     ? s.grades[state.gradeColumn] : '';
 
+  const hasCurrentGrade = currentColIdx >= 0 && s.grades[state.gradeColumn] != null && s.grades[state.gradeColumn] !== '';
+  studentDetail.className = 'student-detail' + (hasCurrentGrade ? ' has-grade' : '');
   studentDetail.innerHTML = `
     <div class="info-grid">
       <div class="info-item"><strong>学号:</strong> ${s.sid}</div>
@@ -694,8 +704,9 @@ async function submitGrade() {
     searchInput.focus();
     searchInput.select();
 
-    // Refresh student detail
+    // Refresh student detail + re-search to update green markers
     await selectStudent(data.sid);
+    doSearch();
   } catch (e) {
     showToast('保存失败: ' + e.message, 'error');
   }
@@ -722,6 +733,7 @@ async function clearGrade() {
     searchInput.focus();
     searchInput.select();
     await selectStudent(state.selectedStudent.sid);
+    doSearch();
   } catch (e) {
     showToast('清除失败: ' + e.message, 'error');
   }

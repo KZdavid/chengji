@@ -298,6 +298,7 @@ async def search_students(
     fields: str = Query(default="学号,姓名,班级"),
     class_name: str = Query(default="", alias="class"),
     college: str = Query(default=""),
+    grade_column: str = Query(default=""),
 ):
     if not students:
         raise HTTPException(400, "请先加载文件")
@@ -312,6 +313,15 @@ async def search_students(
         if college:
             filtered = [s for s in filtered if s['college'] == college]
 
+        # Find grade column index for "has_grade" check
+        grade_col_idx = None
+        if grade_column and ws:
+            for col in range(1, ws.max_column + 1):
+                val = ws.cell(row=1, column=col).value
+                if val and str(val).strip() == grade_column:
+                    grade_col_idx = col
+                    break
+
         scored = [(score_student(s, search_terms, enabled_fields), s) for s in filtered]
         scored = [x for x in scored if x[0] > 0]
         scored.sort(key=lambda x: x[0], reverse=True)
@@ -319,14 +329,18 @@ async def search_students(
         batch_size = 30
         for i in range(0, len(scored), batch_size):
             batch = scored[i:i + batch_size]
-            results = [
-                {
+            results = []
+            for score, s in batch:
+                item = {
                     'sid': s['sid'], 'name': s['name'],
                     'class_name': s['class_name'], 'college': s['college'],
                     'gender': s['gender'], '_score': score,
+                    'has_grade': False,
                 }
-                for score, s in batch
-            ]
+                if grade_col_idx:
+                    v = ws.cell(row=s['row'], column=grade_col_idx).value
+                    item['has_grade'] = v is not None and v != ''
+                results.append(item)
             yield json.dumps({
                 'batch': i // batch_size + 1,
                 'results': results,
